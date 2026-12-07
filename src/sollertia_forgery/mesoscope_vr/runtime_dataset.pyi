@@ -11,6 +11,9 @@ _CUE_UNDEFINED: int
 _TRIAL_UNDEFINED: int
 _SYSTEM_STATE_IDLE: int
 _RUNTIME_STATE_IDLE: int
+_WATER_COLUMN: str
+_ELAPSED_COLUMN: str
+_MICROSECONDS_PER_MINUTE: int
 
 def assemble_runtime_dataset(
     microcontroller_data_path: Path,
