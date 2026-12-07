@@ -415,9 +415,11 @@ def test_assemble_experiment_dataset_rides_the_fluorescence_clock(assembled_expe
 
     assert assembled_experiment["time_us"].to_list() == [int(_pulse_times()[index]) for index in retained]
     assert assembled_experiment["frame"].to_list() == [index + 1 for index in retained]
-    # The clock starts at the first pulse, so the first retained sample sits a fixed span into the recording.
-    first_elapsed = (int(_pulse_times()[retained[0]]) - _FIRST_PULSE_US) / 60_000_000
-    assert assembled_experiment["elapsed_minutes"].to_list()[0] == pytest.approx(round(first_elapsed, 2))
+    # Clipping rebases the elapsed minutes on the first retained sample, so they count from the session start.
+    elapsed = [
+        round((int(_pulse_times()[index]) - int(_pulse_times()[retained[0]])) / 60_000_000, 2) for index in retained
+    ]
+    assert assembled_experiment["elapsed_minutes"].to_list() == pytest.approx(elapsed)
 
 
 def test_assemble_experiment_dataset_keeps_only_the_classified_cells(assembled_experiment: pl.DataFrame) -> None:

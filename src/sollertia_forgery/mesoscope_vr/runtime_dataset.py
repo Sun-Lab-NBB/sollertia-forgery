@@ -36,6 +36,15 @@ code marks the moment the session's data begins."""
 _RUNTIME_STATE_IDLE: int = 0
 """The runtime state code for the implicit idle state, which the experiment configuration never lists."""
 
+_WATER_COLUMN: str = "water_uL"
+"""The assembled column carrying the running total of dispensed water, counted from the start of the valve log."""
+
+_ELAPSED_COLUMN: str = "elapsed_minutes"
+"""The assembled column carrying the minutes elapsed since the first sample of the session's reference clock."""
+
+_MICROSECONDS_PER_MINUTE: int = 60 * 1_000_000
+"""The number of microseconds in one minute."""
+
 
 def assemble_runtime_dataset(
     microcontroller_data_path: Path,
@@ -205,12 +214,19 @@ def clip_to_session_bounds(assembled_data: pl.DataFrame, runtime_data_path: Path
 
         A session that never leaves idle keeps its head, and a session with no runtime-state entry keeps its tail.
 
+        The water total and the elapsed minutes count from the start of their source logs, which run through setup, so
+        both would otherwise carry the setup period into the clipped head. Both are rebased on the first retained
+        sample, so they count from the session start while every per-sample increment stays unchanged. The distance
+        total needs no rebase, because the wheel stays locked until the session starts, and the frame index keeps its
+        original numbering so that it still addresses the recording's frames.
+
     Args:
         assembled_data: The fully assembled DataFrame, ordered by its session's reference clock.
         runtime_data_path: The path to the session's processed runtime-data directory.
 
     Returns:
-        The DataFrame containing only the samples acquired between the session start and the end of the runtime.
+        The DataFrame containing only the samples acquired between the session start and the end of the runtime, with
+        its water total and elapsed minutes counted from the session start.
     """
     system_state_data = pl.read_ipc(source=runtime_data_path.joinpath(BehaviorDataFiles.SYSTEM_STATE), memory_map=True)
     runtime_state_data = pl.read_ipc(
@@ -226,6 +242,19 @@ def clip_to_session_bounds(assembled_data: pl.DataFrame, runtime_data_path: Path
     if runtime_state_data.height:
         clipped = clipped.filter(pl.col("time_us") <= runtime_state_data["time_us"][-1])
 
+    if not clipped.height:
+        return clipped
+    if _WATER_COLUMN in clipped.columns:
+        clipped = clipped.with_columns(pl.col(_WATER_COLUMN) - pl.col(_WATER_COLUMN).first())
+    if _ELAPSED_COLUMN in clipped.columns:
+        # Recomputes the minutes from the clock rather than offsetting the rounded column, so the rebase adds no
+        # rounding error.
+        clipped = clipped.with_columns(
+            ((pl.col("time_us") - pl.col("time_us").first()) / _MICROSECONDS_PER_MINUTE)
+            .round(2)
+            .cast(pl.Float32)
+            .alias(_ELAPSED_COLUMN)
+        )
     return clipped
 
 

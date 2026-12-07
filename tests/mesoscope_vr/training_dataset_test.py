@@ -241,8 +241,8 @@ def test_assemble_training_dataset_reports_the_recorded_behavior(
     # The tone opens at 2_000_000 and the delivery lands at 2_400_000, so every sample of that span reads as rewarded.
     assert rewards[2_200_000] == "yes"
     assert rewards[3_000_000] == "no"
-    # The reference clock starts at zero, so the first retained sample sits one second into the recording.
-    assert assembled["elapsed_minutes"].to_list()[0] == pytest.approx(0.02)
+    # Clipping rebases the elapsed minutes on the first retained sample, so they count from the session start.
+    assert assembled["elapsed_minutes"].to_list()[0] == 0.0
     # The body camera's luminance is constant, and its motion energy is its own frame index.
     assert assembled["body_camera_frame_luminance"].to_list() == [128.0] * assembled.height
     assert assembled["body_camera_motion_energy"].to_list()[0] == pytest.approx(

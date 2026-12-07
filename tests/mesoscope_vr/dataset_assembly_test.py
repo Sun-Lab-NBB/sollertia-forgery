@@ -292,6 +292,43 @@ def test_clip_to_session_bounds_keeps_the_tail_without_a_runtime_state_entry(tmp
     assert clipped["time_us"].to_list() == [1_000, 2_000]
 
 
+def test_clip_to_session_bounds_counts_the_water_total_from_the_session_start(tmp_path: Path) -> None:
+    """Verifies that the water dispensed during setup is discounted from the clipped water total."""
+    _write_state_streams(
+        directory=tmp_path,
+        system_states={0: 0, 2_000: 2},
+        runtime_times=np.array([0, 4_000], dtype=np.uint64),
+    )
+    # The valve dispenses 5 uL while the system idles through setup, then 10 uL and 20 uL during the session.
+    assembled = pl.DataFrame(
+        {
+            "time_us": np.array([0, 1_000, 2_000, 3_000, 4_000], dtype=np.uint64),
+            "water_uL": np.array([0.0, 5.0, 5.0, 15.0, 35.0], dtype=np.float32),
+        }
+    )
+
+    clipped = clip_to_session_bounds(assembled_data=assembled, runtime_data_path=tmp_path)
+
+    assert clipped["water_uL"].to_list() == [0.0, 10.0, 30.0]
+    assert clipped.schema["water_uL"] == pl.Float32
+
+
+def test_clip_to_session_bounds_counts_the_elapsed_minutes_from_the_session_start(tmp_path: Path) -> None:
+    """Verifies that the setup period is discounted from the clipped elapsed minutes."""
+    _write_state_streams(
+        directory=tmp_path,
+        system_states={0: 0, 60_000_000: 2},
+        runtime_times=np.array([0, 240_000_000], dtype=np.uint64),
+    )
+    timestamps = np.array([0, 60_000_000, 150_000_000, 240_000_000], dtype=np.uint64)
+    assembled = pl.DataFrame({"time_us": timestamps, "elapsed_minutes": (timestamps / 60_000_000).astype(np.float32)})
+
+    clipped = clip_to_session_bounds(assembled_data=assembled, runtime_data_path=tmp_path)
+
+    assert clipped["elapsed_minutes"].to_list() == [0.0, 1.5, 3.0]
+    assert clipped.schema["elapsed_minutes"] == pl.Float32
+
+
 def test_assemble_behavior_dataset_classifies_a_dry_mid_session_tone_as_tone(tmp_path: Path) -> None:
     """Verifies that a tone event delivering no water classifies as 'tone' after an earlier delivery."""
     microcontroller_data_path, runtime_data_path, raw_data_path = _write_reward_inputs(tmp_path=tmp_path)

@@ -94,9 +94,7 @@ class DatasetColumn(StrEnum):
     TIME_US = "time_us"
     """Microsecond-precision sample timestamps from the acquisition reference clock."""
     ELAPSED_MINUTES = "elapsed_minutes"
-    """Elapsed time in minutes since the first sample of the session's reference clock. The clock starts during setup,
-    so the clipped dataset's first row carries a value above zero.
-    """
+    """Elapsed time in minutes since the session start at each sample."""
     BRAKE = "brake"
     """The running wheel brake engagement at each sample."""
     SCREENS = "screens"
@@ -250,10 +248,7 @@ class DatasetColumn(StrEnum):
 _COLUMN_DESCRIPTIONS: dict[DatasetColumn, str] = {
     # Behavior-alignment column descriptions.
     DatasetColumn.TIME_US: "Microsecond-precision sample timestamps from the acquisition reference clock.",
-    DatasetColumn.ELAPSED_MINUTES: (
-        "Elapsed time in minutes since the first sample of the session's reference clock. The clock starts during "
-        "setup, so the clipped dataset's first row carries a value above zero."
-    ),
+    DatasetColumn.ELAPSED_MINUTES: "Elapsed time in minutes since the session start at each sample.",
     DatasetColumn.BRAKE: "The running wheel brake engagement at each sample.",
     DatasetColumn.SCREENS: "The Virtual Reality display state at each sample.",
     DatasetColumn.TORQUE_N_CM: (
