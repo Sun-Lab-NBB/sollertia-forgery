@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 from ataraxis_base_utilities import console
 
+from .agent_guard import AgentGuardedGroup
 from ..orchestration import (
     project_plan_path,
     resolve_dataset_plan,
@@ -20,7 +21,7 @@ _CONTEXT_SETTINGS: dict[str, int] = {"max_content_width": 120}
 """Ensures that displayed Click help messages are formatted according to the sollertia platform standard."""
 
 
-@click.group("plan", context_settings=_CONTEXT_SETTINGS)
+@click.group("plan", cls=AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 def plan_cli() -> None:
     """Estimates and records the cores and memory every processing or forging job will occupy.
 

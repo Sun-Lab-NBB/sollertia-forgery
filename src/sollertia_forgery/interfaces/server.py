@@ -12,6 +12,7 @@ from ataraxis_time import TimeUnits, convert_time
 from ataraxis_base_utilities import LogLevel, console
 
 from ..server import Server, discover_project_data, get_server_configuration, create_server_configuration_file
+from .agent_guard import AgentGuardedGroup
 from .remote_tools import remote_batch_retire, remote_batch_status
 from ..orchestration import STALLED_BATCH
 
@@ -92,7 +93,7 @@ _SACCT_COLUMN_COUNT: int = 10
 """The number of columns each parsed 'sacct' row carries."""
 
 
-@click.group("server", context_settings=_CONTEXT_SETTINGS)
+@click.group("server", cls=AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 def server_cli() -> None:
     """Interacts with the remote Sollertia compute server.
 

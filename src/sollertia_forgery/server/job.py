@@ -11,7 +11,7 @@ from ..shared_assets import posix_text
 
 if TYPE_CHECKING:
     from pathlib import Path
-    import datetime
+    import datetime as dt
     from collections.abc import Sequence
 
 _SECONDS_PER_DAY: int = 86400
@@ -154,7 +154,7 @@ class _SlurmScript:
         output: str,
         error: str,
         memory: str,
-        time: datetime.timedelta,
+        time: dt.timedelta,
         dependencies: tuple[str, ...] = (),
         cleanup_path: str = "",
     ) -> None:
@@ -216,7 +216,7 @@ class _SlurmScript:
         return "\n".join(lines) + "\n"
 
     @staticmethod
-    def _format_time(time_delta: datetime.timedelta) -> str:
+    def _format_time(time_delta: dt.timedelta) -> str:
         """Formats a timedelta as a SLURM-compatible time string (``[D-]HH:MM:SS``).
 
         Args:

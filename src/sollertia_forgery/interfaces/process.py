@@ -11,6 +11,7 @@ from ataraxis_base_utilities import console
 from ..video import run_video_processing_pipeline
 from ..runtime import run_runtime_processing_pipeline
 from ..two_photon import run_two_photon_processing_pipeline
+from .agent_guard import AgentGuardedGroup
 from ..microcontrollers import run_microcontroller_processing_pipeline
 
 _CONTEXT_SETTINGS: dict[str, int] = {"max_content_width": 120}
@@ -53,7 +54,7 @@ _pass_shared_parameters = click.make_pass_decorator(_SharedProcessingParameters)
 """Injects the ``process`` group's ``_SharedProcessingParameters`` as each subcommand's first argument."""
 
 
-@click.group("process", context_settings=_CONTEXT_SETTINGS)
+@click.group("process", cls=AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 @click.option(
     "-sp",
     "--session-path",

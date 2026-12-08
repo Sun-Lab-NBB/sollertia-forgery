@@ -11,6 +11,7 @@ from ..managing import (
     generate_project_manifest as generate_project_manifest,
     run_checksum_processing_pipeline as run_checksum_processing_pipeline,
 )
+from .agent_guard import AgentGuardedGroup as AgentGuardedGroup
 from ..orchestration import (
     BATCH_PIPELINES as BATCH_PIPELINES,
     reset_tracked_jobs as reset_tracked_jobs,

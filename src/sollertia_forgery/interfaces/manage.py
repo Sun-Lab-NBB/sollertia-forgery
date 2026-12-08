@@ -19,6 +19,7 @@ from ..managing import (
     generate_project_manifest,
     run_checksum_processing_pipeline,
 )
+from .agent_guard import AgentGuardedGroup
 from ..orchestration import BATCH_PIPELINES, reset_tracked_jobs, clean_pipeline_output
 
 _CONTEXT_SETTINGS: dict[str, int] = {"max_content_width": 120}
@@ -56,7 +57,7 @@ _pass_shared_parameters = click.make_pass_decorator(_SharedManifestParameters)
 """Injects the ``manifest`` group's ``_SharedManifestParameters`` as each subcommand's first argument."""
 
 
-@click.group("manifest", context_settings=_CONTEXT_SETTINGS)
+@click.group("manifest", cls=AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 @click.option(
     "-pp",
     "--project-path",

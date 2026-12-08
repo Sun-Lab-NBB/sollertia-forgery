@@ -329,6 +329,28 @@ def test_clip_to_session_bounds_counts_the_elapsed_minutes_from_the_session_star
     assert clipped.schema["elapsed_minutes"] == pl.Float32
 
 
+def test_clip_to_session_bounds_returns_an_empty_dataset_without_rebasing(tmp_path: Path) -> None:
+    """Verifies that a dataset holding no sample inside the session bounds is returned empty with its schema intact."""
+    _write_state_streams(
+        directory=tmp_path,
+        system_states={0: 0, 5_000: 2},
+        runtime_times=np.array([0, 6_000], dtype=np.uint64),
+    )
+    # Every sample precedes the session start, so the clip keeps none of them.
+    assembled = pl.DataFrame(
+        {
+            "time_us": np.array([0, 1_000, 2_000], dtype=np.uint64),
+            "water_uL": np.array([0.0, 5.0, 10.0], dtype=np.float32),
+            "elapsed_minutes": np.array([0.0, 0.0, 0.0], dtype=np.float32),
+        }
+    )
+
+    clipped = clip_to_session_bounds(assembled_data=assembled, runtime_data_path=tmp_path)
+
+    assert clipped.height == 0
+    assert clipped.schema == assembled.schema
+
+
 def test_assemble_behavior_dataset_classifies_a_dry_mid_session_tone_as_tone(tmp_path: Path) -> None:
     """Verifies that a tone event delivering no water classifies as 'tone' after an earlier delivery."""
     microcontroller_data_path, runtime_data_path, raw_data_path = _write_reward_inputs(tmp_path=tmp_path)

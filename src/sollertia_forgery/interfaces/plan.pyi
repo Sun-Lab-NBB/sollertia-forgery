@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from .agent_guard import AgentGuardedGroup as AgentGuardedGroup
 from ..orchestration import (
     project_plan_path as project_plan_path,
     resolve_dataset_plan as resolve_dataset_plan,

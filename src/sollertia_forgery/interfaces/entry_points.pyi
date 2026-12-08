@@ -12,6 +12,7 @@ from .manage import (
 )
 from .server import server_cli as server_cli
 from .process import process_cli as process_cli
+from .agent_guard import AgentGuardedGroup as AgentGuardedGroup
 from ..shared_assets import (
     OpenMPStatus as OpenMPStatus,
     resolve_openmp_runtime as resolve_openmp_runtime,
