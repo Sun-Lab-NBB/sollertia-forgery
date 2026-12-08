@@ -7,6 +7,7 @@ from ..server import (
     get_server_configuration as get_server_configuration,
     create_server_configuration_file as create_server_configuration_file,
 )
+from .agent_guard import AgentGuardedGroup as AgentGuardedGroup
 from .remote_tools import (
     remote_batch_retire as remote_batch_retire,
     remote_batch_status as remote_batch_status,

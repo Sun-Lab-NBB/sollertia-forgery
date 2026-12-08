@@ -1,5 +1,5 @@
 from pathlib import Path
-import datetime
+import datetime as dt
 from collections.abc import Sequence
 
 from _typeshed import Incomplete
@@ -45,7 +45,7 @@ class _SlurmScript:
         output: str,
         error: str,
         memory: str,
-        time: datetime.timedelta,
+        time: dt.timedelta,
         dependencies: tuple[str, ...] = (),
         cleanup_path: str = "",
     ) -> None: ...
@@ -53,4 +53,4 @@ class _SlurmScript:
     def add_command(self, command: str) -> None: ...
     def render(self) -> str: ...
     @staticmethod
-    def _format_time(time_delta: datetime.timedelta) -> str: ...
+    def _format_time(time_delta: dt.timedelta) -> str: ...

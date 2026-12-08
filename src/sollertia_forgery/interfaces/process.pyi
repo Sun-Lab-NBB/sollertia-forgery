@@ -7,6 +7,7 @@ from _typeshed import Incomplete
 from ..video import run_video_processing_pipeline as run_video_processing_pipeline
 from ..runtime import run_runtime_processing_pipeline as run_runtime_processing_pipeline
 from ..two_photon import run_two_photon_processing_pipeline as run_two_photon_processing_pipeline
+from .agent_guard import AgentGuardedGroup as AgentGuardedGroup
 from ..microcontrollers import run_microcontroller_processing_pipeline as run_microcontroller_processing_pipeline
 
 _CONTEXT_SETTINGS: dict[str, int]

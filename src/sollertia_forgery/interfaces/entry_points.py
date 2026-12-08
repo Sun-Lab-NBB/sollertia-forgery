@@ -19,13 +19,14 @@ from .manage import (
 )
 from .server import server_cli
 from .process import process_cli
+from .agent_guard import AgentGuardedGroup
 from ..shared_assets import OpenMPStatus, resolve_openmp_runtime
 
 _CONTEXT_SETTINGS: dict[str, int] = {"max_content_width": 120}
 """Ensures that displayed Click help messages are formatted according to the sollertia platform standard."""
 
 
-@click.group("slf", context_settings=_CONTEXT_SETTINGS)
+@click.group("slf", cls=AgentGuardedGroup, context_settings=_CONTEXT_SETTINGS)
 def slf_cli() -> None:
     """Processes and manages data acquired with the Sollertia data acquisition platform.
 

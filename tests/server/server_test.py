@@ -8,7 +8,7 @@ import re
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from pathlib import Path
-import datetime
+import datetime as dt
 
 import pytest
 
@@ -198,7 +198,7 @@ def test_slurm_script_without_a_cleanup_path_renders_no_trap() -> None:
         output="/data/out.txt",
         error="/data/err.txt",
         memory="4G",
-        time=datetime.timedelta(minutes=5),
+        time=dt.timedelta(minutes=5),
     )
     script.add_preamble(command="module load cuda")
     script.add_command(command="echo done")
