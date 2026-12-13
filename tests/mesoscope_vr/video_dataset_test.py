@@ -321,7 +321,7 @@ def test_resolve_slowest_camera_clock_rejects_a_clock_spanning_no_duration(
 ) -> None:
     write_camera_timestamps(video_data_path.joinpath(VideoDataFiles.BODY_CAMERA_TIMESTAMPS), _clock(0, 0, 0))
 
-    with pytest.raises(FileNotFoundError, match=re.escape("spanning a positive duration")):
+    with pytest.raises(FileNotFoundError, match=r"spanning\s+a\s+positive\s+duration"):
         resolve_slowest_camera_clock(video_data_path=video_data_path)
 
 
@@ -333,7 +333,7 @@ def test_resolve_slowest_camera_clock_rejects_a_clock_whose_frames_run_backwards
     # clock onto which every other data source is interpolated, so the span is measured in floating point.
     write_camera_timestamps(video_data_path.joinpath(VideoDataFiles.FACE_CAMERA_TIMESTAMPS), _clock(5000, 1000))
 
-    with pytest.raises(FileNotFoundError, match=re.escape("spanning a positive duration")):
+    with pytest.raises(FileNotFoundError, match=r"spanning\s+a\s+positive\s+duration"):
         resolve_slowest_camera_clock(video_data_path=video_data_path)
 
 

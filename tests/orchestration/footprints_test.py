@@ -1693,28 +1693,32 @@ def test_a_recording_declaring_no_regions_is_read_as_one_full_frame_plane(experi
     )
 
 
-def test_two_photon_jobs_are_refused_when_the_session_holds_no_raw_imaging(experiment_session: SessionData) -> None:
+def test_two_photon_jobs_are_refused_when_the_session_holds_no_raw_imaging(
+    experiment_session_without_imaging: SessionData,
+) -> None:
     """Verifies that a session with no imaging directory names no geometry, and a recording that cindra will not size
     is a recording whose stages cannot run.
     """
-    write_surgery_metadata(session=experiment_session)
+    write_surgery_metadata(session=experiment_session_without_imaging)
 
     with pytest.raises(FileNotFoundError, match="Neither of its two inputs resolved"):
         two_photon_estimates(
-            session=experiment_session,
+            session=experiment_session_without_imaging,
             jobs=[(str(SingleRecordingJobNames.BINARIZE), "", 4), (str(SingleRecordingJobNames.COMBINE), "", 1)],
         )
 
 
 def test_two_photon_jobs_are_refused_when_the_imaging_directory_holds_no_parameters(
-    experiment_session: SessionData,
+    experiment_session_without_imaging: SessionData,
 ) -> None:
     """Verifies an imaging directory carrying no acquisition parameters reports no shape for scaling an estimate."""
-    write_surgery_metadata(session=experiment_session)
-    experiment_session.raw_data_path.joinpath("mesoscope_data").mkdir(parents=True, exist_ok=True)
+    write_surgery_metadata(session=experiment_session_without_imaging)
+    experiment_session_without_imaging.raw_data_path.joinpath("mesoscope_data").mkdir(parents=True, exist_ok=True)
 
     with pytest.raises(FileNotFoundError, match="Neither of its two inputs resolved"):
-        two_photon_estimates(session=experiment_session, jobs=[(str(SingleRecordingJobNames.BINARIZE), "", 4)])
+        two_photon_estimates(
+            session=experiment_session_without_imaging, jobs=[(str(SingleRecordingJobNames.BINARIZE), "", 4)]
+        )
 
 
 def test_two_photon_jobs_are_refused_when_every_image_is_excluded(experiment_session: SessionData) -> None:
@@ -1939,6 +1943,36 @@ def test_the_assembly_of_a_session_recording_no_imaging_is_sized_from_the_clock_
     # data-dependent charge the stage carries above its worker. The faster camera's clock reports a gigabyte more, so
     # an estimate bounded by the widest clock the session recorded reports the wide figure and fails here.
     assert _WIDE_CLOCK_MEMORY_MB != _NARROW_CLOCK_MEMORY_MB
+    assert estimates[FORGING_JOB_NAME, session.session_name] == JobFootprint(cores=1, memory_mb=_NARROW_CLOCK_MEMORY_MB)
+
+
+def test_the_assembly_of_an_experiment_session_recording_no_imaging_is_sized_from_the_camera_clock(
+    project_root: Path, session_factory: Callable[..., SessionData]
+) -> None:
+    """Verifies that an experiment session that recorded no imaging is sized as a behavior-only assembly, from the
+    slowest camera's clock, although its session type requires imaging.
+    """
+    session = session_factory(
+        animal_id="321",
+        session_type=SessionTypes.MESOSCOPE_EXPERIMENT,
+        experiment_name="test_experiment",
+        imaging=False,
+    )
+    write_camera_clock(
+        session=session, camera="face_camera", frames=_WIDE_CLOCK_FRAMES, period_us=_WIDE_CLOCK_PERIOD_US
+    )
+    write_camera_clock(
+        session=session, camera="body_camera", frames=_NARROW_CLOCK_FRAMES, period_us=_NARROW_CLOCK_PERIOD_US
+    )
+    dataset = build_dataset(
+        project_root=project_root,
+        name="ds_behavior_experiment",
+        sessions=[session],
+        session_type=SessionTypes.MESOSCOPE_EXPERIMENT,
+    )
+
+    estimates = size_dataset_jobs(dataset=dataset, jobs=[(FORGING_JOB_NAME, session.session_name, 1)])
+
     assert estimates[FORGING_JOB_NAME, session.session_name] == JobFootprint(cores=1, memory_mb=_NARROW_CLOCK_MEMORY_MB)
 
 

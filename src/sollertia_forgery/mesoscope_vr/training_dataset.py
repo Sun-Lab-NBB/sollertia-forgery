@@ -105,19 +105,18 @@ def assemble_training_dataset(source_session_path: Path, output_path: Path) -> N
 def resolve_mesoscope_assembly_geometry(session: SessionData) -> AssemblyGeometry:
     """Reports the shape taken by the assembly of a Mesoscope-VR session that records no imaging.
 
-    States the two heights at which ``assemble_training_dataset`` works: the reference clock on which its columns are
-    placed, and the clock on which each source it reads was sampled. The two are different heights and neither bounds
-    the other, since the reference clock is the slowest camera's while the sources include every faster camera the
-    session recorded.
+    States the two heights at which ``assemble_training_dataset`` and the experiment assembler's imaging-free branch
+    work: the reference clock on which their columns are placed, and the clock on which each source they read was
+    sampled. The two are different heights and neither bounds the other, since the reference clock is the slowest
+    camera's while the sources include every faster camera recorded by the session.
 
     Notes:
         The reference clock is resolved through the same selection the assembler itself makes, so the height reported
         here is the height of the frame that assembler builds rather than that of any other clock the session holds.
 
-        The sources are reported through the system's own source resolver rather than enumerated again here, so the
-        two heights this record carries stay drawn from one statement of what the assemblers read. That resolver
-        routes the source set by session type, and this record is built for the session types whose assembly settles
-        its reference clock on a camera.
+        The sources are reported through the system's own source resolver, so this record's two heights stay drawn from
+        one statement of what the assemblers read. That resolver routes the source set by session type, and this record
+        is built for the sessions whose assembly settles its reference clock on a camera.
 
         Reads the IPC metadata of each source feather and, for the camera clocks alone, two timestamps of each. No
         column is materialized, so measuring a session costs the same whatever its length.

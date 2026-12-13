@@ -110,8 +110,7 @@ def assemble_video_dataset(video_data_path: Path, reference_time: NDArray[np.uin
         video_data_path: The path to the processed video-data directory holding the per-camera timestamp,
             motion-energy, and pupil-tracking feathers.
         reference_time: The reference time vector, in microseconds since the UTC epoch, to which to align the assembled
-            video values. It is the mesoscope fluorescence clock for experiment sessions and the slowest camera's clock
-            for training sessions.
+            video values.
 
     Returns:
         A Polars DataFrame aligned to the reference time vector with the per-camera motion-energy and frame-luminance
@@ -180,7 +179,7 @@ def assemble_video_dataset(video_data_path: Path, reference_time: NDArray[np.uin
 
 
 def resolve_slowest_camera_clock(video_data_path: Path) -> NDArray[np.uint64]:
-    """Resolves the slowest camera's acquisition clock, used as the assembly reference clock for training sessions.
+    """Resolves the slowest camera's acquisition clock.
 
     Reads each present camera's timestamp feather from the processed video-data directory, computes its mean frame rate
     as the recorded frame count divided by the timestamp span, and returns the timestamps of the camera with the lowest
@@ -200,7 +199,7 @@ def resolve_slowest_camera_clock(video_data_path: Path) -> NDArray[np.uint64]:
     selection = _select_reference_camera(video_data_path=video_data_path)
     if selection is None:
         message = (
-            f"Unable to resolve the reference clock for the training session. No camera timestamp feather with at "
+            f"Unable to resolve the reference clock for the session. No camera timestamp feather with at "
             f"least two frames spanning a positive duration was found under '{video_data_path}', so no camera clock "
             f"can serve as the assembly reference clock."
         )

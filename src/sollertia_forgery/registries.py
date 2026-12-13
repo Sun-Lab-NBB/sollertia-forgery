@@ -35,6 +35,7 @@ from .mesoscope_vr import (
     resolve_multi_recording_configuration,
     resolve_single_recording_configuration,
 )
+from .shared_assets import detect_recorded_imaging
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -49,6 +50,7 @@ if TYPE_CHECKING:
 __all__ = [
     "ForgingAssembler",
     "MicrocontrollerParser",
+    "detect_session_imaging",
     "resolve_assembly_geometry_resolver",
     "resolve_assembly_source_resolver",
     "resolve_eligible_microcontroller_modules",
@@ -505,6 +507,24 @@ def resolve_two_photon_data_locator(system: str | AcquisitionSystems) -> _TwoPho
         ValueError: If the acquisition system is unknown.
     """
     return _TWO_PHOTON_DATA_REGISTRY[_resolve_system(system=system)]
+
+
+def detect_session_imaging(session: SessionData) -> bool:
+    """Determines whether a session recorded two-photon imaging readable by cindra, reading the session's cindra output
+    and the raw imaging directory returned by the locator registered for its acquisition system.
+
+    Args:
+        session: The loaded session to examine.
+
+    Returns:
+        True when cindra resolves the session's recording, and False otherwise.
+
+    Raises:
+        ValueError: If the session's acquisition system is unknown, or if the session's cindra acquisition parameters
+            file is malformed.
+    """
+    locate_data = resolve_two_photon_data_locator(system=session.acquisition_system)
+    return detect_recorded_imaging(output_root=session.processed_data_path, data_path=locate_data(session=session))
 
 
 def resolve_pose_prediction_locator(system: str | AcquisitionSystems) -> _PosePredictionLocator:

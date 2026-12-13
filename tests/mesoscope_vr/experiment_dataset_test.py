@@ -10,6 +10,7 @@ import numpy as np
 from cindra import CombinedData, DetectionData, ExtractionData, resolve_dataset_path
 import polars as pl
 import pytest
+from sollertia_shared_assets import SessionTypes
 
 from sollertia_forgery.shared_assets import multi_recording_dataset_name
 from sollertia_forgery.mesoscope_vr.forging import assemble_mesoscope_session
@@ -18,7 +19,7 @@ from sollertia_forgery.mesoscope_vr.experiment_dataset import assemble_experimen
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from numpy.typing import NDArray
     from sollertia_shared_assets import SessionData
@@ -547,3 +548,94 @@ def test_assemble_experiment_dataset_rejects_a_missing_cindra_directory(
             output_path=tmp_path.joinpath("forged", "data.feather"),
             dataset_name=_DATASET_NAME,
         )
+
+
+@pytest.fixture
+def behavior_experiment_session(session_factory: Callable[..., SessionData]) -> SessionData:
+    """Builds a processed mesoscope experiment session that recorded no imaging, so it carries no cindra output.
+
+    Args:
+        session_factory: The builder that creates and reloads the session.
+
+    Returns:
+        The session, holding its microcontroller, runtime, and video outputs.
+    """
+    session = session_factory(
+        session_type=SessionTypes.MESOSCOPE_EXPERIMENT, experiment_name="test_experiment", imaging=False
+    )
+    _write_microcontroller_sources(session=session)
+    _write_runtime_sources(session=session)
+    _write_video_sources(session=session)
+    return session
+
+
+@pytest.fixture
+def assembled_behavior_experiment(behavior_experiment_session: SessionData, tmp_path: Path) -> pl.DataFrame:
+    """Runs the forging dispatcher over the session without imaging and reads the feather it wrote back.
+
+    Args:
+        behavior_experiment_session: The session that recorded no imaging.
+        tmp_path: The temporary directory that receives the forged dataset.
+
+    Returns:
+        The assembled data feather.
+    """
+    output_path = tmp_path.joinpath("forged", "data.feather")
+    assemble_mesoscope_session(
+        source_session_path=behavior_experiment_session.raw_data_path.parent,
+        output_path=output_path,
+        dataset_name=_DATASET_NAME,
+    )
+    return pl.read_ipc(source=output_path)
+
+
+def test_assemble_experiment_dataset_without_imaging_emits_the_behavior_runtime_and_video_columns(
+    assembled_behavior_experiment: pl.DataFrame,
+) -> None:
+    """Verifies a session without imaging keeps its trial structure and takes its time columns from the behavior."""
+    assert set(assembled_behavior_experiment.columns) == (
+        {"time_us", "elapsed_minutes"} | _BEHAVIOR_COLUMNS | _RUNTIME_COLUMNS | _VIDEO_COLUMNS
+    )
+
+
+def test_assemble_experiment_dataset_without_imaging_rides_the_slowest_camera_clock(
+    assembled_behavior_experiment: pl.DataFrame,
+) -> None:
+    """Verifies a session without imaging sits on the slower body camera's frames, clipped to the session bounds."""
+    body_clock = np.arange(23, dtype=np.uint64) * np.uint64(200_000)
+    retained = [int(time) for time in body_clock if _SESSION_START_US <= time <= _RUNTIME_END_US]
+
+    assert assembled_behavior_experiment["time_us"].to_list() == retained
+    assert assembled_behavior_experiment["elapsed_minutes"].to_list()[0] == pytest.approx(0.0)
+
+
+def test_assemble_experiment_dataset_without_imaging_masks_the_non_run_samples(
+    assembled_behavior_experiment: pl.DataFrame,
+) -> None:
+    """Verifies a session without imaging masks its trial columns outside the run state, as an imaging session does."""
+    frame = assembled_behavior_experiment
+    resting = frame.filter((pl.col("time_us") >= _REST_ONSET_US) & (pl.col("time_us") < _REST_END_US))
+    running = frame.filter((pl.col("time_us") < _REST_ONSET_US) | (pl.col("time_us") >= _REST_END_US))
+
+    assert resting.height
+    assert set(resting["trial"].to_list()) == {_TRIAL_UNDEFINED}
+    assert set(resting["cue"].to_list()) == {_CUE_UNDEFINED}
+    assert set(running["trial_type"].to_list()) == {"reward_trial"}
+
+
+def test_assemble_experiment_dataset_treats_an_imaging_directory_without_parameters_as_no_imaging(
+    behavior_experiment_session: SessionData, tmp_path: Path
+) -> None:
+    """Verifies a session whose raw imaging directory holds no acquisition parameters is assembled on the camera clock,
+    since cindra resolves no recording from that directory.
+    """
+    behavior_experiment_session.system_raw_data.mesoscope_data_path.mkdir(parents=True, exist_ok=True)
+    output_path = tmp_path.joinpath("forged", "data.feather")
+
+    assemble_experiment_dataset(
+        source_session_path=behavior_experiment_session.raw_data_path.parent,
+        output_path=output_path,
+        dataset_name=_DATASET_NAME,
+    )
+
+    assert "time_us" in pl.read_ipc(source=output_path).columns

@@ -30,6 +30,7 @@ import sollertia_forgery.forging.dataset as dataset_module
 from sollertia_forgery.forging.dataset import resolve_dataset, _verify_session_compatibility
 import sollertia_forgery.forging.pipeline as pipeline_module
 from sollertia_forgery.forging.pipeline import _reset_animal_jobs, _resolve_runnable_jobs, _build_forging_universe
+import sollertia_forgery.forging.admission as admission_module
 from sollertia_forgery.forging.admission import verify_session_admissibility
 
 _COLUMN_DESCRIPTIONS: dict[str, str] = {"time_us": "Microsecond-precision sample timestamps."}
@@ -96,6 +97,7 @@ def _install_project(
     acquisition_systems: dict[str, str] | None = None,
     *,
     write_surgery: bool = True,
+    without_imaging: frozenset[str] = frozenset(),
 ) -> Path:
     """Creates a source project with the given animal-to-session layout and stubs the resolution dependencies.
 
@@ -110,6 +112,8 @@ def _install_project(
         acquisition_systems: The acquisition system to report for individual sessions, keyed by session name.
             Sessions absent from the mapping report the Mesoscope-VR system.
         write_surgery: Determines whether each created session carries a surgery metadata snapshot.
+        without_imaging: The names of the sessions to report as having recorded no imaging. Every other experiment
+            session reports imaging, and every training session reports none.
 
     Returns:
         The path to the created project root.
@@ -136,6 +140,7 @@ def _install_project(
         """Returns a stand-in session carrying the fields the resolution policy reads."""
         return SimpleNamespace(
             session_name=session_path.name,
+            animal_id=session_path.parent.name,
             session_type=resolved_types.get(session_path.name, SessionTypes.MESOSCOPE_EXPERIMENT),
             acquisition_system=resolved_systems.get(session_path.name, AcquisitionSystems.MESOSCOPE_VR),
             raw_data=SimpleNamespace(
@@ -154,7 +159,13 @@ def _install_project(
             ),
         )
 
+    def _detect_session_imaging(session: SimpleNamespace) -> bool:
+        """Reports whether a stand-in session recorded imaging, replacing cindra's recording resolution."""
+        return session.session_type == SessionTypes.MESOSCOPE_EXPERIMENT and session.session_name not in without_imaging
+
     monkeypatch.setattr(target=dataset_module, name="discover_sessions", value=_discover_sessions)
+    monkeypatch.setattr(target=dataset_module, name="detect_session_imaging", value=_detect_session_imaging)
+    monkeypatch.setattr(target=admission_module, name="detect_session_imaging", value=_detect_session_imaging)
     monkeypatch.setattr(target=dataset_module, name="SessionData", value=SimpleNamespace(load=_load))
     monkeypatch.setattr(
         target=dataset_module,
@@ -355,6 +366,81 @@ def test_resolve_dataset_admits_a_training_session_without_imaging(
     dataset = resolve_dataset(name=_DATASET_NAME, session_names=("session_1",), project_root=project_root)
 
     assert _group_sessions_by_animal(dataset) == {"animal_a": {"session_1"}}
+
+
+def test_resolve_dataset_admits_an_experiment_session_without_imaging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies that an experiment session that recorded no imaging joins a dataset with no two-photon tracker."""
+    project_root = _install_project(
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+        sessions={"animal_a": ["session_1"]},
+        without_imaging=frozenset({"session_1"}),
+    )
+    _tracker_path(
+        session_path=project_root.joinpath("animal_a", "session_1"), pipeline=ProcessingPipelines.TWO_PHOTON
+    ).unlink()
+
+    dataset = resolve_dataset(name=_DATASET_NAME, session_names=("session_1",), project_root=project_root)
+
+    assert _group_sessions_by_animal(dataset) == {"animal_a": {"session_1"}}
+
+
+def test_resolve_dataset_requires_two_photon_for_an_experiment_session_with_imaging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies that an experiment session that recorded imaging is held out until its two-photon pipeline completes."""
+    project_root = _install_project(tmp_path=tmp_path, monkeypatch=monkeypatch, sessions={"animal_a": ["session_1"]})
+    _tracker_path(
+        session_path=project_root.joinpath("animal_a", "session_1"), pipeline=ProcessingPipelines.TWO_PHOTON
+    ).unlink()
+
+    with pytest.raises(ValueError, match="two_photon"):
+        resolve_dataset(name=_DATASET_NAME, session_names=("session_1",), project_root=project_root)
+
+
+def test_resolve_dataset_rejects_an_animal_mixing_sessions_with_and_without_imaging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies that ``resolve_dataset`` refuses a new dataset whose animal holds sessions with imaging beside sessions
+    without it.
+    """
+    project_root = _install_project(
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+        sessions={"animal_a": ["session_1", "session_2"], "animal_b": ["session_3"]},
+        without_imaging=frozenset({"session_2", "session_3"}),
+    )
+
+    with pytest.raises(ValueError, match=r"(?s)animal\(s\) \['animal_a'\] hold sessions of both kinds"):
+        resolve_dataset(
+            name=_DATASET_NAME, session_names=("session_1", "session_2", "session_3"), project_root=project_root
+        )
+    assert not project_root.joinpath(_DATASET_NAME).exists()
+
+
+def test_resolve_dataset_rejects_rebuilding_an_animal_into_mixed_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies that ``resolve_dataset`` refuses to rebuild an animal into a session set that mixes sessions with and
+    without imaging.
+    """
+    project_root = _install_project(
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+        sessions={"animal_a": ["session_1", "session_2"]},
+        without_imaging=frozenset({"session_2"}),
+    )
+    resolve_dataset(name=_DATASET_NAME, session_names=("session_1",), project_root=project_root)
+
+    with pytest.raises(ValueError, match="hold sessions of both kinds"):
+        resolve_dataset(
+            name=_DATASET_NAME,
+            session_names=("session_1", "session_2"),
+            project_root=project_root,
+            recreate_animals=("animal_a",),
+        )
 
 
 def test_resolve_dataset_rejects_a_session_of_a_differing_type(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -612,37 +612,41 @@ def test_a_remote_job_requires_the_materialized_configuration(
 # Input screening
 
 
-def test_a_session_without_raw_imaging_data_is_screened_out(experiment_session: SessionData) -> None:
+def test_a_session_without_raw_imaging_data_is_screened_out(experiment_session_without_imaging: SessionData) -> None:
     """Verifies a session that acquired no two-photon data is refused for holding no raw imaging directory."""
-    _write_surgery_metadata(session=experiment_session)
+    _write_surgery_metadata(session=experiment_session_without_imaging)
 
     with pytest.raises(FileNotFoundError, match="raw two-photon imaging"):
-        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session))
+        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session_without_imaging))
 
 
-def test_raw_imaging_data_without_acquisition_parameters_is_refused(experiment_session: SessionData) -> None:
+def test_raw_imaging_data_without_acquisition_parameters_is_refused(
+    experiment_session_without_imaging: SessionData,
+) -> None:
     """Verifies raw imaging data without its acquisition parameters file is refused, since that file is the canonical
     source of the recording's metadata.
     """
-    _write_surgery_metadata(session=experiment_session)
-    experiment_session.raw_data_path.joinpath(MesoscopeDirectories.MESOSCOPE_DATA).mkdir(parents=True)
+    _write_surgery_metadata(session=experiment_session_without_imaging)
+    experiment_session_without_imaging.raw_data_path.joinpath(MesoscopeDirectories.MESOSCOPE_DATA).mkdir(
+        parents=True, exist_ok=True
+    )
 
     with pytest.raises(FileNotFoundError, match="No cindra acquisition"):
-        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session))
+        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session_without_imaging))
 
 
 def test_a_directory_carrying_the_parameters_name_does_not_satisfy_the_screen(
-    experiment_session: SessionData,
+    experiment_session_without_imaging: SessionData,
 ) -> None:
     """Verifies the screen answers on files alone, so a directory carrying the parameters name refuses the session."""
-    _write_surgery_metadata(session=experiment_session)
-    imaging_directory = experiment_session.raw_data_path.joinpath(MesoscopeDirectories.MESOSCOPE_DATA)
+    _write_surgery_metadata(session=experiment_session_without_imaging)
+    imaging_directory = experiment_session_without_imaging.raw_data_path.joinpath(MesoscopeDirectories.MESOSCOPE_DATA)
     imaging_directory.joinpath("cindra_parameters.json").mkdir(parents=True)
 
     # The screen exists to guarantee the recording's acquisition metadata can be read, which a directory sharing the
     # filename cannot supply.
     with pytest.raises(FileNotFoundError, match="No cindra acquisition"):
-        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session))
+        run_two_photon_processing_pipeline(session_path=_session_path(experiment_session_without_imaging))
 
 
 def test_a_session_without_surgery_metadata_cannot_resolve_a_configuration(
