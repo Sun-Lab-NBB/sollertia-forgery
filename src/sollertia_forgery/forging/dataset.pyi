@@ -2,11 +2,15 @@ from pathlib import Path
 
 from sollertia_shared_assets import (
     DatasetData,
+    SessionData,
     SessionTypes as SessionTypes,
 )
 
 from .admission import verify_session_admissibility as verify_session_admissibility
-from ..registries import resolve_forging_column_descriptions as resolve_forging_column_descriptions
+from ..registries import (
+    detect_session_imaging as detect_session_imaging,
+    resolve_forging_column_descriptions as resolve_forging_column_descriptions,
+)
 
 def resolve_dataset(
     name: str,
@@ -26,4 +30,5 @@ def _update_dataset(
 ) -> None: ...
 def _resolve_session_paths(sessions: tuple[str, ...], project_root: Path) -> list[Path]: ...
 def _verify_session_compatibility(dataset: DatasetData, session_paths: list[Path]) -> None: ...
+def _verify_imaging_consistency(dataset_name: str, sessions: list[SessionData]) -> None: ...
 def _copy_animal_surgery_files(dataset_name: str, dataset: DatasetData, source_session_paths: list[Path]) -> None: ...

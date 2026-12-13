@@ -1,6 +1,9 @@
 from sollertia_shared_assets import SessionData as SessionData
 
-from ..registries import resolve_forging_admission_pipelines as resolve_forging_admission_pipelines
+from ..registries import (
+    detect_session_imaging as detect_session_imaging,
+    resolve_forging_admission_pipelines as resolve_forging_admission_pipelines,
+)
 from ..shared_assets import (
     ProcessingPipelines as ProcessingPipelines,
     resolve_session_tracker_path as resolve_session_tracker_path,

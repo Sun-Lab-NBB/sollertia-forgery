@@ -28,6 +28,7 @@ from ..forging import (
 from ..runtime import RUNTIME_JOB_NAME as RUNTIME_JOB_NAME
 from ..managing import CHECKSUM_JOB_NAME as CHECKSUM_JOB_NAME
 from ..registries import (
+    detect_session_imaging as detect_session_imaging,
     resolve_pose_prediction_locator as resolve_pose_prediction_locator,
     resolve_two_photon_data_locator as resolve_two_photon_data_locator,
     resolve_assembly_source_resolver as resolve_assembly_source_resolver,

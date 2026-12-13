@@ -8,6 +8,8 @@ from sollertia_shared_assets import (
     SessionTypes,
 )
 
+from ..shared_assets import detect_recorded_imaging as detect_recorded_imaging
+
 MESOSCOPE_MULTI_RECORDING_SESSION_TYPES: frozenset[SessionTypes]
 
 class _CalciumIndicator(StrEnum):

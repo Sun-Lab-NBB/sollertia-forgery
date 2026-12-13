@@ -639,3 +639,25 @@ def test_assemble_experiment_dataset_treats_an_imaging_directory_without_paramet
     )
 
     assert "time_us" in pl.read_ipc(source=output_path).columns
+
+
+def test_assemble_experiment_dataset_without_imaging_forges_from_camera_timestamps_alone(
+    behavior_experiment_session: SessionData, tmp_path: Path
+) -> None:
+    """Verifies a behavior-only experiment session whose cameras carry timestamps alone forges with its behavior and
+    runtime columns.
+    """
+    video_data_path = behavior_experiment_session.processed_data.video_data_path
+    for energy_file in (VideoDataFiles.FACE_CAMERA_ENERGY, VideoDataFiles.BODY_CAMERA_ENERGY):
+        video_data_path.joinpath(energy_file).unlink()
+    output_path = tmp_path.joinpath("forged", "data.feather")
+
+    assemble_experiment_dataset(
+        source_session_path=behavior_experiment_session.raw_data_path.parent,
+        output_path=output_path,
+        dataset_name=_DATASET_NAME,
+    )
+
+    assert set(pl.read_ipc(source=output_path).columns) == (
+        {"time_us", "elapsed_minutes"} | _BEHAVIOR_COLUMNS | _RUNTIME_COLUMNS
+    )
