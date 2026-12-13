@@ -16,6 +16,7 @@ from .utilities import (
     natural_sort,
     delay_terminal,
     count_feather_rows,
+    detect_recorded_imaging,
     multi_recording_dataset_name,
 )
 from .microcontroller import merge_event_streams
@@ -27,6 +28,7 @@ __all__ = [
     "ProcessingPipelines",
     "count_feather_rows",
     "delay_terminal",
+    "detect_recorded_imaging",
     "merge_event_streams",
     "multi_recording_dataset_name",
     "natural_sort",

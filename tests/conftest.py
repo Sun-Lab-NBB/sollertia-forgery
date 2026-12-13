@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from stat import S_IFDIR, S_IFREG
 import shlex
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ from dataclasses import field, fields, dataclass
 
 import cv2
 import numpy as np
+from cindra import PARAMETERS_FILENAME
 import pandas as pd
 import polars as pl
 import pytest
@@ -266,8 +268,8 @@ def session_factory(
         task_template: The VR task template staged for the creator to copy into the session.
 
     Returns:
-        A callable taking the animal identifier, the session type, the experimenter notes, an incomplete flag, and an
-        optional experiment name, and returning the loaded session.
+        A callable taking the animal identifier, the session type, the experimenter notes, an incomplete flag, an
+        optional experiment name, and an imaging flag, and returning the loaded session.
     """
 
     def _create(
@@ -277,6 +279,7 @@ def session_factory(
         experimenter_notes: str = "A synthetic session.",
         incomplete: bool = False,
         experiment_name: str | None = None,
+        imaging: bool = True,
     ) -> SessionData:
         # A corridor-task session type is rejected at creation unless it names an experiment, since the shared
         # hierarchy resolves the VR task template from it. The builder therefore names one for those types no matter
@@ -333,6 +336,15 @@ def session_factory(
             created.raw_data.experiment_configuration_path.unlink(missing_ok=True)
             created.raw_data.vr_configuration_path.unlink(missing_ok=True)
 
+        # An experiment session records imaging unless the caller asks for one without it, so its raw imaging
+        # directory holds the acquisition parameters from which cindra resolves the recording.
+        if imaging and SessionTypes(session_type) == SessionTypes.MESOSCOPE_EXPERIMENT:
+            imaging_path = created.system_raw_data.mesoscope_data_path
+            imaging_path.mkdir(parents=True, exist_ok=True)
+            imaging_path.joinpath(PARAMETERS_FILENAME).write_text(
+                data=json.dumps({"frame_rate": 10.0, "plane_number": 1, "channel_number": 1}), encoding="utf-8"
+            )
+
         return SessionData.load(session_path=project.animal(animal_id).session_path(created.session_name))
 
     return _create
@@ -352,6 +364,24 @@ def experiment_session(session_factory: Callable[..., SessionData]) -> SessionDa
         animal_id=EXPERIMENT_ANIMAL_ID,
         session_type=SessionTypes.MESOSCOPE_EXPERIMENT,
         experiment_name="test_experiment",
+    )
+
+
+@pytest.fixture
+def experiment_session_without_imaging(session_factory: Callable[..., SessionData]) -> SessionData:
+    """Creates one acquired Mesoscope-VR experiment session that recorded no imaging.
+
+    Args:
+        session_factory: The builder that creates and reloads the session.
+
+    Returns:
+        The loaded experiment session, whose raw data hold no imaging directory.
+    """
+    return session_factory(
+        animal_id=EXPERIMENT_ANIMAL_ID,
+        session_type=SessionTypes.MESOSCOPE_EXPERIMENT,
+        experiment_name="test_experiment",
+        imaging=False,
     )
 
 

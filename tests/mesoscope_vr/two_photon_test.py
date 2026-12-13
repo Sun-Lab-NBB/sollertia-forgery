@@ -4,11 +4,12 @@ and their registry wiring.
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 import dataclasses
 
-from cindra import MultiRecordingConfiguration, SingleRecordingConfiguration
+from cindra import PARAMETERS_FILENAME, MultiRecordingConfiguration, SingleRecordingConfiguration
 import pytest
 from tests.conftest import FIXTURES_DIRECTORY
 from sollertia_shared_assets import SessionTypes, AcquisitionSystems, MesoscopeDirectories
@@ -71,15 +72,25 @@ def _stub_surgery_loader(monkeypatch: pytest.MonkeyPatch, genotype: str) -> None
     )
 
 
-def _stub_session(tmp_path: Path, session_type: SessionTypes, *, surgery_present: bool = True) -> SimpleNamespace:
-    """Returns a stand-in session exposing the surgery metadata path, the session type, and the session name the
-    resolvers read.
+def _stub_session(
+    tmp_path: Path, session_type: SessionTypes, *, surgery_present: bool = True, imaging: bool = True
+) -> SimpleNamespace:
+    """Returns a stand-in session exposing the surgery metadata path, the raw imaging directory, the processed data
+    root, the session type, and the session name, each read by the resolvers.
     """
     surgery_metadata_path = tmp_path.joinpath("surgery_metadata.yaml")
     if surgery_present:
         surgery_metadata_path.write_text(data="stub")
+    imaging_path = tmp_path.joinpath("mesoscope_data")
+    imaging_path.mkdir(exist_ok=True)
+    if imaging:
+        imaging_path.joinpath(PARAMETERS_FILENAME).write_text(
+            data=json.dumps({"frame_rate": 10.0, "plane_number": 1, "channel_number": 1}), encoding="utf-8"
+        )
     return SimpleNamespace(
         raw_data=SimpleNamespace(surgery_metadata_path=surgery_metadata_path),
+        system_raw_data=SimpleNamespace(mesoscope_data_path=imaging_path),
+        processed_data_path=tmp_path.joinpath("processed_data"),
         session_type=session_type,
         session_name="test-session",
     )
@@ -89,9 +100,13 @@ def _stub_session(tmp_path: Path, session_type: SessionTypes, *, surgery_present
 def stubbed_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., SimpleNamespace]:
     """Returns a builder that stubs the surgery loader and produces a matching stand-in session."""
 
-    def _build(genotype: str, session_type: SessionTypes, *, surgery_present: bool = True) -> SimpleNamespace:
+    def _build(
+        genotype: str, session_type: SessionTypes, *, surgery_present: bool = True, imaging: bool = True
+    ) -> SimpleNamespace:
         _stub_surgery_loader(monkeypatch=monkeypatch, genotype=genotype)
-        return _stub_session(tmp_path=tmp_path, session_type=session_type, surgery_present=surgery_present)
+        return _stub_session(
+            tmp_path=tmp_path, session_type=session_type, surgery_present=surgery_present, imaging=imaging
+        )
 
     return _build
 
@@ -205,6 +220,16 @@ def test_resolve_multi_recording_configuration_experiment_reads_genotype(
     )
     assert configuration is not None
     assert configuration.roi_selection.probability_threshold == pytest.approx(0.85)
+
+
+def test_resolve_multi_recording_configuration_experiment_without_imaging_returns_none(
+    stubbed_session: Callable[..., SimpleNamespace],
+) -> None:
+    """Verifies the multi-recording resolver returns None for an experiment session whose raw imaging directory holds
+    no acquisition parameters, since cindra resolves no recording from it.
+    """
+    session = stubbed_session(genotype="GP5.17", session_type=SessionTypes.MESOSCOPE_EXPERIMENT, imaging=False)
+    assert resolve_multi_recording_configuration(session=session) is None
 
 
 @pytest.mark.parametrize("session_type", [SessionTypes.RUN_TRAINING, SessionTypes.LICK_TRAINING])

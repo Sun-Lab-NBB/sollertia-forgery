@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from ataraxis_base_utilities import console
 from sollertia_shared_assets import SessionData, SessionTypes
 from ataraxis_data_structures import TrackerStatus, ProcessingStatus, ProcessingTracker
 
-from ..registries import resolve_forging_admission_pipelines
-from ..shared_assets import resolve_session_tracker_path
-
-if TYPE_CHECKING:
-    from ..shared_assets import ProcessingPipelines
+from ..registries import detect_session_imaging, resolve_forging_admission_pipelines
+from ..shared_assets import ProcessingPipelines, resolve_session_tracker_path
 
 _PARTIAL_STATE_TEMPLATE: str = "{unfinished} of {total} job(s) not succeeded"
 """The state label template of a pipeline that has tracked jobs which have not all succeeded."""
@@ -28,6 +23,9 @@ def verify_session_admissibility(session: SessionData) -> None:
 
         A pipeline whose tracker holds no jobs is treated as not run, since a pipeline that resolved jobs records
         them before dispatching any.
+
+        A session that recorded no imaging joins without the two-photon pipeline, even where its session type requires
+        that pipeline, because the pipeline has nothing to process for such a session.
 
     Args:
         session: The loaded source session being admitted.
@@ -48,6 +46,9 @@ def verify_session_admissibility(session: SessionData) -> None:
             f"which admits the session type(s): {admissible}."
         )
         console.error(message=message, error=ValueError)
+
+    if ProcessingPipelines.TWO_PHOTON in required and not detect_session_imaging(session=session):
+        required = required - {ProcessingPipelines.TWO_PHOTON}
 
     outstanding: dict[str, str] = {}
     for pipeline in sorted(required):

@@ -30,6 +30,8 @@ from cindra import (
 from ataraxis_base_utilities import console
 from sollertia_shared_assets import SurgeryData, SessionTypes
 
+from ..shared_assets import detect_recorded_imaging
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -40,8 +42,8 @@ MESOSCOPE_MULTI_RECORDING_SESSION_TYPES: frozenset[SessionTypes] = frozenset({Se
 """The Mesoscope-VR session types whose animals are tracked across recordings.
 
 Notes:
-    Cross-recording cell tracking needs calcium imaging, which only an experiment session records, so every other
-    session type resolves no multi-recording configuration.
+    The multi-recording resolver returns no configuration for any session type other than an experiment session,
+    because cross-recording cell tracking needs calcium imaging and only an experiment session can record it.
 """
 
 
@@ -124,22 +126,23 @@ def resolve_multi_recording_configuration(session: SessionData) -> MultiRecordin
     """Resolves the multi-recording cindra configuration for a Mesoscope-VR session.
 
     Notes:
-        Mesoscope-VR tracks cells across recordings only for experiment sessions, so a session of any other type
-        returns no configuration. When it applies, the configuration is selected from the animal's genotype, read from
-        the session's surgery metadata.
+        The configuration is selected from the animal's genotype, read from the session's surgery metadata.
 
     Args:
         session: The loaded session whose multi-recording configuration is resolved.
 
     Returns:
-        The multi-recording configuration for the session's calcium indicator, or None when the session is not a
-        mesoscope experiment session and therefore carries no cross-recording cell tracking.
+        The multi-recording configuration for the session's calcium indicator, or None for any session other than a
+        mesoscope experiment session that recorded imaging, since only such a session carries cross-recording cell
+        tracking.
 
     Raises:
         FileNotFoundError: If the session's surgery metadata file is missing.
         ValueError: If the animal's genotype does not map to a recognized calcium indicator.
     """
-    if session.session_type != SessionTypes.MESOSCOPE_EXPERIMENT:
+    if session.session_type != SessionTypes.MESOSCOPE_EXPERIMENT or not detect_recorded_imaging(
+        output_root=session.processed_data_path, data_path=locate_two_photon_data(session=session)
+    ):
         return None
     return _build_multi_recording_configuration(genotype=_read_session_genotype(session=session))
 

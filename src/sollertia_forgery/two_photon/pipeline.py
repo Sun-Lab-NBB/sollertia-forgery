@@ -281,7 +281,8 @@ def discover_two_photon_jobs(session_path: Path) -> tuple[SessionData, list[tupl
             f"Unable to resolve two-photon processing jobs for session '{session.session_name}'. Neither the "
             f"session's cindra output directory nor its raw two-photon imaging directory '{data_path}' carries the "
             f"acquisition parameters that define the recording's virtual imaging planes, so the session holds no "
-            f"calcium-imaging data to process."
+            f"calcium-imaging data to process. A session that recorded no imaging needs no two-photon processing and "
+            f"joins forged datasets without it."
         )
         console.error(message=message, error=FileNotFoundError)
 
@@ -432,7 +433,8 @@ def _resolve_configuration(
     if not data_path.is_dir():
         message = (
             f"Unable to process two-photon data for session '{session.session_name}'. The raw two-photon imaging "
-            f"directory '{data_path}' does not exist, so the session has no calcium-imaging data to process."
+            f"directory '{data_path}' does not exist, so the session has no calcium-imaging data to process. A "
+            f"session that recorded no imaging needs no two-photon processing and joins forged datasets without it."
         )
         console.error(message=message, error=FileNotFoundError)
 
@@ -444,7 +446,8 @@ def _resolve_configuration(
             f"Unable to process two-photon data for session '{session.session_name}'. No cindra acquisition "
             f"parameters file ('{PARAMETERS_FILENAME}') was found under the raw two-photon imaging directory "
             f"'{data_path}'. Every system that produces two-photon data must write this file at acquisition time so "
-            f"the cindra pipeline can recover the recording's acquisition metadata."
+            f"the cindra pipeline can recover the recording's acquisition metadata. A session that recorded no imaging "
+            f"needs no two-photon processing and joins forged datasets without it."
         )
         console.error(message=message, error=FileNotFoundError)
 

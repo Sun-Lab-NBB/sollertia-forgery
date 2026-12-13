@@ -20,7 +20,7 @@ from sollertia_shared_assets import (
 from ataraxis_data_structures import delete_directory
 
 from .admission import verify_session_admissibility
-from ..registries import resolve_forging_column_descriptions
+from ..registries import detect_session_imaging, resolve_forging_column_descriptions
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -77,7 +77,8 @@ def resolve_dataset(
             absent from the dataset or has no provided sessions.
             A provided session that would widen a frozen animal's session set raises too, as does one whose session
             type or acquisition system differs from the dataset's. A provided session whose type joins no dataset for
-            its acquisition system, or that has a required pipeline still outstanding, raises too.
+            its acquisition system, or that has a required pipeline still outstanding, raises too, as does an animal
+            whose sessions recorded imaging beside sessions that recorded none.
         FileNotFoundError: If a session name does not resolve to any directory under the project root, or if the
             existing dataset directory holds no dataset marker.
         RuntimeError: If a session name resolves to more than one directory under the project root.
@@ -199,8 +200,8 @@ def _create_dataset(
         RuntimeError: If a session name resolves to more than one directory under the project root.
         ValueError: If ``required_session_type`` is provided and the first session's type differs from it, or if any
             subsequent session's session type or acquisition system differs from the first session's. Also raised when a
-            session's type joins no dataset for its acquisition system, or when a pipeline that the session requires is
-            still outstanding.
+            session's type joins no dataset for its acquisition system, when a pipeline that the session requires is
+            still outstanding, or when an animal's sessions recorded imaging beside sessions that recorded none.
     """
     session_paths = _resolve_session_paths(sessions=sessions, project_root=project_root)
 
@@ -218,8 +219,10 @@ def _create_dataset(
 
     # The dataset-level metadata is derived from the first session alone, so the assembly logic downstream depends
     # on every other session matching it.
+    loaded_sessions = [first_session_data]
     for session_path in session_paths[1:]:
         session_data = SessionData.load(session_path=session_path)
+        loaded_sessions.append(session_data)
         verify_session_admissibility(session=session_data)
         if session_data.session_type != first_session_data.session_type:
             message = (
@@ -236,6 +239,8 @@ def _create_dataset(
                 f"'{first_session_data.acquisition_system}'."
             )
             console.error(message=message, error=ValueError)
+
+    _verify_imaging_consistency(dataset_name=name, sessions=loaded_sessions)
 
     column_descriptions = resolve_forging_column_descriptions(system=first_session_data.acquisition_system)
 
@@ -286,7 +291,8 @@ def _update_dataset(
             the dataset or has no provided sessions. Also raised when a provided session would widen a frozen animal's
             session set. An added session whose session type or acquisition system differs from the dataset's raises
             too. An added session whose type joins no dataset for its acquisition system, or that has a required
-            pipeline still outstanding, raises too.
+            pipeline still outstanding, raises too, as does an animal whose sessions recorded imaging beside sessions
+            that recorded none.
         FileNotFoundError: If a session name does not resolve to any directory under the project root.
         RuntimeError: If a session name resolves to more than one directory under the project root.
     """
@@ -357,6 +363,9 @@ def _update_dataset(
         return
 
     _verify_session_compatibility(dataset=dataset, session_paths=added_paths)
+    _verify_imaging_consistency(
+        dataset_name=dataset.name, sessions=[SessionData.load(session_path=path) for path in added_paths]
+    )
 
     for animal in recreate_animals:
         dataset.remove_animal(animal=animal)
@@ -446,6 +455,36 @@ def _verify_session_compatibility(dataset: DatasetData, session_paths: list[Path
                 f"'{dataset.acquisition_system}'."
             )
             console.error(message=message, error=ValueError)
+
+
+def _verify_imaging_consistency(dataset_name: str, sessions: list[SessionData]) -> None:
+    """Verifies that the sessions of each animal either all recorded imaging or all recorded none.
+
+    Notes:
+        Cells are tracked across all of an animal's sessions, so an animal that holds sessions with imaging beside
+        sessions without it has no session set across which tracking applies. The sessions provided for each animal
+        form that animal's whole session set.
+
+    Args:
+        dataset_name: The name of the dataset being defined.
+        sessions: The loaded source sessions to verify.
+
+    Raises:
+        ValueError: If any animal holds sessions that recorded imaging beside sessions that recorded none, or if a
+            session's cindra acquisition parameters file is malformed.
+    """
+    imaging: dict[str, set[bool]] = {}
+    for session in sessions:
+        imaging.setdefault(str(session.animal_id), set()).add(detect_session_imaging(session=session))
+    mixed = natsorted(animal for animal, kinds in imaging.items() if len(kinds) > 1)
+    if mixed:
+        message = (
+            f"Unable to define dataset '{dataset_name}'. The sessions of each animal must either all record imaging or "
+            f"all record none, but the animal(s) {mixed} hold sessions of both kinds. Cells are tracked across all of "
+            f"an animal's sessions, so define the sessions with imaging and the sessions without it as separate "
+            f"datasets."
+        )
+        console.error(message=message, error=ValueError)
 
 
 def _copy_animal_surgery_files(

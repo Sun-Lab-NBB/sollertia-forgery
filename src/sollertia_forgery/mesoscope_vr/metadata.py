@@ -80,17 +80,18 @@ class DatasetColumn(StrEnum):
         column strings.
 
         Several columns are conditional. The runtime columns (``TRIAL``, ``TRIAL_TYPE``, ``CUE``, ``IN_TRIGGER_ZONE``,
-        ``RUNTIME_STATE``), the fluorescence columns (``FRAME`` and the ``SINGLE_DAY_*`` and ``MULTI_DAY_*`` members),
-        ``BRAKE``, and ``SCREENS`` are present only for mesoscope experiment sessions. ``REINFORCING_GUIDED`` and
-        ``AVERSIVE_GUIDED`` are present only when the corresponding guidance events were recorded. ``TORQUE_N_CM`` is
-        absent for run training. ``DISTANCE_CM`` and ``SPEED_CM_S`` are absent for lick training. The per-camera video
-        columns are present only when that camera's feathers were produced, and the pupil columns only when the face
-        camera's pose predictions were processed. The remaining behavior columns (``TIME_US``, ``ELAPSED_MINUTES``,
-        ``LICK``, ``WATER_UL``, ``REWARD``, ``SYSTEM_STATE``) are present in every forged session.
+        ``RUNTIME_STATE``), ``BRAKE``, and ``SCREENS`` are present only for mesoscope experiment sessions, and the
+        fluorescence columns (``FRAME`` and the ``SINGLE_DAY_*`` and ``MULTI_DAY_*`` members) only for the experiment
+        sessions that recorded imaging. ``REINFORCING_GUIDED`` and ``AVERSIVE_GUIDED`` are present only when the
+        corresponding guidance events were recorded. ``TORQUE_N_CM`` is absent for run training. ``DISTANCE_CM`` and
+        ``SPEED_CM_S`` are absent for lick training. The per-camera video columns are present only when that camera's
+        feathers were produced, and the pupil columns only when the face camera's pose predictions were processed. The
+        remaining behavior columns (``TIME_US``, ``ELAPSED_MINUTES``, ``LICK``, ``WATER_UL``, ``REWARD``,
+        ``SYSTEM_STATE``) are present in every forged session.
     """
 
     # Groups the behavior-alignment columns. The two time columns come from the fluorescence assembly for experiment
-    # sessions and from the behavior assembly for training sessions.
+    # sessions that recorded imaging and from the behavior assembly for every other session.
     TIME_US = "time_us"
     """Microsecond-precision sample timestamps from the acquisition reference clock."""
     ELAPSED_MINUTES = "elapsed_minutes"

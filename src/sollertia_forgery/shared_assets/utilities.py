@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cindra import resolve_recording_planes
 import polars as pl
 from natsort import natsorted
 from ataraxis_time import PrecisionTimer, TimerPrecisions
@@ -71,6 +72,27 @@ def multi_recording_dataset_name(animal_id: str, dataset_name: str) -> str:
         The ``{animal_id}_{dataset_name}`` name under which cindra records the animal's multi-recording output.
     """
     return f"{animal_id}_{dataset_name}"
+
+
+def detect_recorded_imaging(output_root: Path, data_path: Path) -> bool:
+    """Determines whether a session recorded two-photon imaging readable by cindra.
+
+    Notes:
+        cindra resolves a recording from the acquisition parameters in the session's cindra output, or from the
+        parameters file written into the raw imaging directory at acquisition time. A raw imaging directory without that
+        file holds no imaging readable by cindra.
+
+    Args:
+        output_root: The session's processed data root, under which cindra writes its output.
+        data_path: The session's raw two-photon imaging directory.
+
+    Returns:
+        True when cindra resolves the session's recording, and False otherwise.
+
+    Raises:
+        ValueError: If the session's cindra acquisition parameters file is malformed.
+    """
+    return resolve_recording_planes(output_root=output_root, data_path=data_path).resolved
 
 
 def posix_text(path: PurePath) -> str:

@@ -50,8 +50,9 @@ Notes:
     every source recorded by the session was processed. Admission therefore checks which pipelines completed rather than
     counting sources.
 
-    A training session records no imaging, so the two-photon pipeline is absent from its requirement. A session type
-    absent from this mapping joins no dataset, which is the case for window checking.
+    A training session records no imaging, so the two-photon pipeline is absent from its requirement. An experiment
+    session that recorded no imaging joins without that pipeline, because the admission gate drops it for every such
+    session. A session type absent from this mapping, such as window checking, joins no dataset.
 """
 
 

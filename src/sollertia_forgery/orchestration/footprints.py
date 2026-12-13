@@ -53,6 +53,7 @@ from ..forging import FORGING_JOB_NAME, MULTIDAY_DISCOVERY_JOB_NAME, MULTIDAY_EX
 from ..runtime import RUNTIME_JOB_NAME
 from ..managing import CHECKSUM_JOB_NAME
 from ..registries import (
+    detect_session_imaging,
     resolve_pose_prediction_locator,
     resolve_two_photon_data_locator,
     resolve_assembly_source_resolver,
@@ -541,14 +542,14 @@ def size_dataset_jobs(
         pass is the set the dataset names. An animal whose sessions this host does not all hold is refused here on the
         same terms rather than measured over the subset the host happens to carry.
 
-        The per-session assembly stage is this package's own, so no dependency models it and its projection stays
-        here. Its width holds one value whatever data it reads, so it reports the allocation its type declared. Which
-        of its two models applies follows from the acquisition system's admission policy. A session type that joins a
-        dataset without completing the two-photon pipeline is assembled from its behavior sources onto a camera clock.
-        It is therefore sized from that clock and from the heights at which those sources stand rather than from
-        fluorescence it never recorded. Both models charge that source family, since an assembly reads the same
-        per-source feathers at the same per-source clocks, whatever the clock on which it goes on to place its frame.
-        The two differ in the frame alone.
+        The per-session assembly stage is this package's own, so no dependency models it and its projection stays here.
+        Its width holds one value whatever data it reads, so its projection reports the allocation declared by its type.
+        Which of its two models applies follows from the acquisition system's admission policy and from whether the
+        session recorded imaging. A session that joins a dataset without completing the two-photon pipeline is assembled
+        from its behavior sources onto a camera clock. It is therefore sized from that clock and from the heights at
+        which those sources stand. Both models charge that source family, since an assembly reads the same per-source
+        feathers at the same per-source clocks, whatever the clock on which it goes on to place its frame. The two
+        differ in the frame alone.
 
         The one figure the assembly model cannot read from data this pass consumes is the count of regions the
         multi-day tracking goes on to keep. That tracking is planned in the same universe as the jobs sized here, so it
@@ -1810,8 +1811,9 @@ def _size_forging_job(
 
         A session carrying no fluorescence has nothing to assemble, so its refusal propagates rather than resolving
         to a floor. That holds for a session whose type must complete the two-photon pipeline before it joins a
-        dataset at all. A type admitted without that pipeline records no imaging by design, and its assembly attaches
-        no fluorescence column, so this model does not describe its job and the behavior-only model sizes it instead.
+        dataset at all. A type admitted without that pipeline records no imaging by design, and a session that recorded
+        no imaging joins without that pipeline even when its type requires imaging. Neither assembly attaches a
+        fluorescence column, so this model does not describe their jobs and the behavior-only model sizes them instead.
 
     Args:
         dataset: The resolved dataset that holds the session.
@@ -1843,6 +1845,12 @@ def _size_forging_job(
     # from fluorescence would charge columns its job never attaches, so the model is selected by the policy rather
     # than falling back to it when imaging happens to be absent.
     if not _requires_imaging(dataset=dataset):
+        return _size_behavior_assembly_job(
+            system=dataset.acquisition_system, project_root=project_root, animal=animal, session=session, cores=cores
+        )
+
+    # A session that recorded no imaging is assembled from behavior sources alone, even if its type requires imaging.
+    if not detect_session_imaging(session=_session_marker(project_root=project_root, animal=animal, session=session)):
         return _size_behavior_assembly_job(
             system=dataset.acquisition_system, project_root=project_root, animal=animal, session=session, cores=cores
         )
@@ -1936,7 +1944,7 @@ def _requires_imaging(dataset: DatasetData) -> bool:
 
 
 def _size_behavior_assembly_job(system: str, project_root: Path, animal: str, session: str, cores: int) -> JobFootprint:
-    """Sizes one per-session assembly job of a session type that records no imaging.
+    """Sizes one per-session assembly job of a session that records no imaging.
 
     Notes:
         The assembly of such a session attaches no fluorescence column at all, so its whole data-dependent charge is
